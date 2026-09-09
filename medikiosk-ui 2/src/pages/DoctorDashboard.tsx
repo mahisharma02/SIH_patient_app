@@ -17,7 +17,7 @@ import { useCases } from "../context/CaseContext"
 export function DoctorDashboard() {
   const { patientId } = useParams<{ patientId: string }>()
   const navigate = useNavigate()
-  const { state: sessionState, setClinicalHistory, setVerificationStatus } = useSession()
+  const { state: sessionState, setClinicalHistory, setVerificationStatus, addToJourney } = useSession()
   const { user } = useAuth()
   const { getPatientCase, updateCaseStatus } = useCases()
 
@@ -26,6 +26,8 @@ export function DoctorDashboard() {
   const [localPmh, setLocalPmh] = useState<string | null>(null)
   const [showConfirmVerify, setShowConfirmVerify] = useState(false)
   const [missingInfoError, setMissingInfoError] = useState(false)
+  const [showConfirmComplete, setShowConfirmComplete] = useState(false)
+  const [viewCompletedSummary, setViewCompletedSummary] = useState(false)
 
   // Get the case from CaseContext
   const pCase = getPatientCase(patientId ?? "")
@@ -122,31 +124,95 @@ export function DoctorDashboard() {
       updateCaseStatus(pCase.id, "CONSULTATION_STARTED")
     }
     setVerificationStatus("CONSULTATION", user?.role === "DOCTOR" ? user.doctorName : "Doctor")
-    navigate(`/doctor/patient/${patientId}/consultation`) // or stay and show consultation UI
+    // Navigate is disabled here so we just stay and show the consultation UI block
+  }
+
+  const confirmComplete = () => {
+    if (pCase) {
+      updateCaseStatus(pCase.id, "COMPLETED")
+      addToJourney({
+        year: new Date().getFullYear().toString(),
+        title: `${pCase.consultationType} Clinical Consultation`,
+        description: `Completed by ${doctorName}`,
+        isCurrent: true
+      })
+    }
+    // Set verification status back from CONSULTATION to prevent stuck UI
+    setVerificationStatus("VERIFIED", doctorName)
+    setShowConfirmComplete(false)
+  }
+
+  if (pCase?.status === "COMPLETED" && !viewCompletedSummary) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[70vh] text-center animate-in fade-in zoom-in-95">
+        <div className="bg-white p-12 rounded-3xl shadow-xl max-w-lg w-full space-y-6">
+          <div className="w-24 h-24 bg-success-100 rounded-full flex items-center justify-center mx-auto">
+            <CheckCircle className="w-12 h-12 text-success-600" />
+          </div>
+          <h1 className="text-3xl font-bold text-slate-900 flex items-center justify-center gap-2">✓ Consultation Completed</h1>
+          <p className="text-slate-600 text-lg">Your consultation with <span className="font-bold text-slate-900">{patient.name}</span> has been completed.</p>
+          <div className="flex flex-col gap-3 pt-4">
+            <Button onClick={() => setViewCompletedSummary(true)} className="w-full bg-medical-700 hover:bg-medical-800 text-lg py-6">
+              View Consultation Summary
+            </Button>
+            <Button variant="outline" onClick={() => navigate("/doctor/patients")} className="w-full py-6 text-lg border-medical-200 text-medical-700">
+              Return to Dashboard
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   if (sessionState.verification.status === "CONSULTATION" || pCase?.status === "CONSULTATION_STARTED") {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[70vh] text-center">
+      <div className="flex flex-col items-center justify-center min-h-[70vh] text-center relative animate-in fade-in">
         <div className="bg-white p-12 rounded-3xl shadow-xl max-w-lg w-full space-y-6">
-          <div className="w-24 h-24 bg-medical-100 rounded-full flex items-center justify-center mx-auto">
-            <Stethoscope className="w-12 h-12 text-medical-600" />
+          <div className="w-24 h-24 bg-medical-100 rounded-full flex items-center justify-center mx-auto relative">
+             <Stethoscope className="w-12 h-12 text-medical-600" />
+             <span className="absolute top-0 right-0 w-4 h-4 bg-success-500 border-2 border-white rounded-full animate-pulse"></span>
           </div>
-          <h1 className="text-3xl font-bold text-slate-900">Consultation Started</h1>
+          <h1 className="text-3xl font-bold text-slate-900 flex items-center justify-center gap-3">
+            <div className="w-3 h-3 bg-success-500 rounded-full animate-pulse"></div> Consultation In Progress
+          </h1>
           <div className="text-left bg-slate-50 p-6 rounded-2xl border border-slate-100 space-y-3">
-            <p className="flex justify-between font-medium text-slate-700">
+            <p className="flex justify-between font-medium text-slate-700 text-lg">
               <span>Patient:</span> <span className="text-slate-900 font-bold">{patient.name}</span>
             </p>
-            <p className="flex justify-between font-medium text-slate-700">
-              <span>Clinical history:</span>
-              <span className="text-success-600 flex items-center gap-1"><CheckCircle className="w-4 h-4" /> Verified</span>
+            <p className="flex justify-between font-medium text-slate-700 text-lg">
+              <span>Case ID:</span>
+              <span className="text-slate-900 font-mono font-bold">{pCase?.id}</span>
             </p>
           </div>
-          <p className="text-slate-500">Connecting to hospital consultation system...</p>
-          <Button variant="outline" onClick={() => navigate("/doctor/patients")} className="w-full">
-            <ChevronLeft className="w-4 h-4 mr-2" /> Back to Patient List
-          </Button>
+          <div className="pt-4 space-y-3">
+             <Button size="lg" className="w-full bg-success-600 hover:bg-success-700 text-lg py-6 shadow-lg" onClick={() => setShowConfirmComplete(true)}>
+                Complete Consultation <CheckCircle className="w-5 h-5 ml-2" />
+             </Button>
+             <Button variant="outline" onClick={() => navigate("/doctor/patients")} className="w-full py-6">
+               <ChevronLeft className="w-4 h-4 mr-2" /> Suspend & Return
+             </Button>
+          </div>
         </div>
+
+        {showConfirmComplete && (
+          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-3xl shadow-2xl max-w-md w-full p-8 animate-in zoom-in-95 text-center">
+              <div className="w-16 h-16 bg-success-100 rounded-full flex items-center justify-center mb-6 mx-auto">
+                <CheckCircle className="w-8 h-8 text-success-600" />
+              </div>
+              <h2 className="text-2xl font-bold text-slate-900 mb-2">Complete this consultation?</h2>
+              <p className="text-slate-600 mb-8 text-lg">Once completed, this consultation will be marked as finished and the patient will be updated.</p>
+              <div className="flex gap-4">
+                <Button variant="outline" className="flex-1 py-6 text-lg" onClick={() => setShowConfirmComplete(false)}>
+                  Cancel
+                </Button>
+                <Button className="flex-1 py-6 bg-success-600 hover:bg-success-700 text-lg" onClick={confirmComplete}>
+                  Complete Consultation
+                </Button>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     )
   }
@@ -183,13 +249,15 @@ export function DoctorDashboard() {
           <Badge
             variant="outline"
             className={`px-3 py-1.5 font-bold text-sm ${
-              verificationStatus === "VERIFIED" ? "text-success-700 border-success-300 bg-success-50" :
+              pCase?.status === "COMPLETED" ? "text-success-700 border-success-300 bg-success-50" :
+              verificationStatus === "VERIFIED" ? "text-medical-700 border-medical-300 bg-medical-50" :
               pCase?.status === "IN_REVIEW" ? "text-blue-700 border-blue-300 bg-blue-50" :
               pCase?.status === "WAITING_FOR_DOCTOR" ? "text-amber-700 border-amber-300 bg-amber-50" :
               "text-slate-600 border-slate-200 bg-slate-100"
             }`}
           >
-            {verificationStatus === "VERIFIED" ? "Verified" : (
+            {pCase?.status === "COMPLETED" ? "✓ Consultation Completed" :
+             verificationStatus === "VERIFIED" ? "Verified" : (
               pCase?.status === "WAITING_FOR_DOCTOR" ? "Waiting" :
               pCase?.status === "IN_REVIEW" ? "In Review" :
               patient.status
@@ -503,7 +571,11 @@ export function DoctorDashboard() {
               </span>
             )}
             
-            {verificationStatus === "DRAFT" ? (
+            {pCase?.status === "COMPLETED" ? (
+              <div className="flex items-center gap-2 text-success-700 font-bold bg-success-50 px-8 py-3 rounded-xl border border-success-200 shadow-sm">
+                 <CheckCircle className="w-5 h-5" /> ✓ Completed
+              </div>
+            ) : verificationStatus === "DRAFT" ? (
               <Button size="lg" className="w-full sm:w-auto px-12 bg-medical-700 hover:bg-medical-800 text-lg h-14" onClick={handleVerifyClick}>
                 Verify Case
               </Button>

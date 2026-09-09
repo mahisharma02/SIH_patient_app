@@ -50,8 +50,12 @@ export function CaseStatus() {
         <div className="w-20 h-20 bg-success-100 rounded-full flex items-center justify-center mx-auto mb-6 text-success-600">
           <CheckCircle2 className="w-10 h-10" />
         </div>
-        <h2 className="text-4xl font-extrabold text-medical-950 mb-4">Case Submitted Successfully</h2>
-        <p className="text-xl text-slate-600">Your case has been sent to {activeCase.doctorName}.</p>
+        <h2 className="text-4xl font-extrabold text-medical-950 mb-4">
+          {activeCase.status === "COMPLETED" ? "Consultation Completed" : "Case Submitted Successfully"}
+        </h2>
+        <p className="text-xl text-slate-600">
+          {activeCase.status === "COMPLETED" ? `Your consultation with ${activeCase.doctorName} has been completed.` : `Your case has been sent to ${activeCase.doctorName}.`}
+        </p>
       </div>
 
       <div className="grid md:grid-cols-2 gap-8">
