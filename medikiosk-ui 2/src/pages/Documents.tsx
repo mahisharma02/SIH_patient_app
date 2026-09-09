@@ -36,7 +36,11 @@ export function Documents() {
   // Real upload states
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [uploadError, setUploadError] = useState<string | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+  const [uploadSuccess, setUploadSuccess] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const [isFromScanner, setIsFromScanner] = useState(false);
 
   // Camera real states
   const videoRef = useRef<HTMLVideoElement>(null);
@@ -92,12 +96,14 @@ export function Documents() {
             const file = new File([blob], "scanned-document.jpg", { type: "image/jpeg" });
             setSelectedFile(file);
             setPreviewUrl(URL.createObjectURL(file));
+            setIsFromScanner(true);
             setCurrentStep('PREVIEW');
           }
         }, 'image/jpeg');
       }
     } else {
       // Mock fallback if camera fails
+      setIsFromScanner(true);
       setCurrentStep('PREVIEW');
     }
   };
@@ -110,13 +116,81 @@ export function Documents() {
     setCurrentStep('UPLOAD_MODE_SELECT');
   };
 
+  const validateAndSetFile = (file: File) => {
+    setUploadError(null);
+    setUploadSuccess(false);
+    
+    // File size validation (10MB)
+    if (file.size > 10 * 1024 * 1024) {
+      setUploadError("File size is too large. Please choose a smaller document.");
+      return;
+    }
+    
+    // File type validation
+    const validTypes = ['application/pdf', 'image/jpeg', 'image/png', 'image/jpg'];
+    if (!validTypes.includes(file.type)) {
+      setUploadError("Please upload a PDF, JPG or PNG file.");
+      return;
+    }
+    
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    setIsFromScanner(false);
+    
+    // Auto-detect type roughly
+    let defaultType = 'Other';
+    const name = file.name.toLowerCase();
+    if (name.includes('prescription')) defaultType = 'Prescription';
+    else if (name.includes('lab') || name.includes('blood')) defaultType = 'Lab Report';
+    else if (name.includes('discharge')) defaultType = 'Discharge Summary';
+    else if (name.includes('investigation')) defaultType = 'Investigation Report';
+    
+    setActiveDoc({ ...mockOcrResults[0], type: defaultType, id: `doc-${Date.now()}` } as any);
+    setCurrentStep('PREVIEW');
+  };
+
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
-    if (file) {
-      setSelectedFile(file);
-      setPreviewUrl(URL.createObjectURL(file));
-      setCurrentStep('PREVIEW');
-    }
+    if (file) validateAndSetFile(file);
+    if (e.target) e.target.value = ''; // Reset input
+  };
+
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+  };
+
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    const file = e.dataTransfer.files?.[0];
+    if (file) validateAndSetFile(file);
+  };
+
+  const executeDirectUpload = () => {
+    if (!selectedFile || !activeDoc) return;
+    
+    setIsUploading(true);
+    setUploadError(null);
+    
+    // Simulate upload progress
+    setTimeout(() => {
+       setIsUploading(false);
+       setUploadSuccess(true);
+       
+       // Save after success
+       setTimeout(() => {
+          addDocument({
+             id: activeDoc.id,
+             type: activeDoc.type,
+             date: new Date().toLocaleDateString(),
+             extractedData: { "File Name": selectedFile.name, "File Size": (selectedFile.size / (1024 * 1024)).toFixed(2) + " MB" }
+          });
+          setActiveDoc(null);
+          setSelectedFile(null);
+          setPreviewUrl(null);
+          setUploadSuccess(false);
+          setCurrentStep('HOME');
+       }, 1500);
+    }, 2000);
   };
 
   const processDocument = async () => {
@@ -278,7 +352,7 @@ export function Documents() {
       </div>
 
       <div className="grid sm:grid-cols-2 gap-8 max-w-3xl mx-auto">
-        <Card className="cursor-pointer hover:border-medical-500 hover:shadow-lg transition-all" onClick={() => setCurrentStep('SCANNING')}>
+        <Card className="cursor-pointer hover:border-medical-500 hover:shadow-lg transition-all" onClick={() => { setIsFromScanner(true); setCurrentStep('SCANNING'); }}>
           <CardContent className="p-10 flex flex-col items-center gap-6">
             <div className="w-24 h-24 bg-medical-50 rounded-full flex items-center justify-center text-medical-700">
               <Camera className="w-12 h-12" />
@@ -290,7 +364,7 @@ export function Documents() {
           </CardContent>
         </Card>
 
-        <Card className="cursor-pointer hover:border-medical-500 hover:shadow-lg transition-all" onClick={() => setCurrentStep('UPLOADING')}>
+        <Card className="cursor-pointer hover:border-medical-500 hover:shadow-lg transition-all" onClick={() => { setIsFromScanner(false); setCurrentStep('UPLOADING'); }}>
           <CardContent className="p-10 flex flex-col items-center gap-6">
             <div className="w-24 h-24 bg-medical-50 rounded-full flex items-center justify-center text-medical-700">
               <UploadCloud className="w-12 h-12" />
@@ -373,7 +447,20 @@ export function Documents() {
     <div className="max-w-2xl mx-auto text-center space-y-8 animate-in fade-in">
       <h2 className="text-3xl font-bold text-medical-950">Upload Document</h2>
       
-      <Card className="border-medical-200 border-dashed border-2 bg-slate-50 hover:bg-medical-50/50 transition-colors">
+      {uploadError && (
+        <Card className="border-warning-300 bg-warning-50 shadow-sm animate-in fade-in">
+           <CardContent className="p-4 flex items-center justify-center gap-3">
+              <AlertTriangle className="w-6 h-6 text-warning-600 shrink-0" />
+              <p className="font-bold text-warning-800">{uploadError}</p>
+           </CardContent>
+        </Card>
+      )}
+
+      <Card 
+        className="border-medical-200 border-dashed border-2 bg-slate-50 hover:bg-medical-50/50 transition-colors"
+        onDragOver={handleDragOver}
+        onDrop={handleDrop}
+      >
         <CardContent className="flex flex-col items-center justify-center py-20 px-4">
           <div className="w-20 h-20 bg-white rounded-full flex items-center justify-center shadow-sm mb-6 text-medical-700">
             <FileUp className="w-10 h-10" />
@@ -385,7 +472,7 @@ export function Documents() {
             ref={fileInputRef} 
             onChange={handleFileUpload} 
             className="hidden" 
-            accept="image/*,.pdf" 
+            accept="image/jpeg,image/png,image/jpg,application/pdf" 
           />
           <Button size="lg" className="px-12 py-6 text-lg bg-medical-700 hover:bg-medical-800" onClick={() => fileInputRef.current?.click()}>
             Choose File
@@ -397,79 +484,134 @@ export function Documents() {
     </div>
   );
 
-  const renderPreview = () => (
-    <div className="max-w-2xl mx-auto space-y-8 animate-in slide-in-from-right-8">
-      <div className="text-center">
-        <h2 className="text-3xl font-bold text-medical-950 mb-2">Document Preview</h2>
-        <p className="text-lg text-slate-600">Please confirm if the document is clear.</p>
-      </div>
+  const renderPreview = () => {
+    const isPdf = selectedFile?.type === 'application/pdf' || selectedFile?.name?.toLowerCase().endsWith('.pdf');
+    const fileSizeStr = selectedFile ? (selectedFile.size / (1024 * 1024)).toFixed(2) + ' MB' : '';
 
-      {showPoorQualityWarning && (
-         <Card className="border-warning-300 bg-warning-50 shadow-sm animate-in fade-in">
-            <CardContent className="p-6 flex items-start gap-4">
-               <AlertTriangle className="w-8 h-8 text-warning-600 shrink-0" />
-               <div>
-                  <h4 className="text-lg font-bold text-warning-800">Document may be difficult to read.</h4>
-                  <p className="text-warning-700 mb-3">Possible reasons: Image is blurry, document is tilted, or lighting is poor.</p>
-                  <Button variant="outline" className="border-warning-300 text-warning-700 hover:bg-warning-100" onClick={() => {setShowPoorQualityWarning(false); setCurrentStep('SCANNING');}}>
-                     Retake Document
-                  </Button>
-               </div>
-            </CardContent>
-         </Card>
-      )}
-
-      <Card className="border-slate-200 shadow-lg overflow-hidden">
-        <div className="bg-slate-100 aspect-[3/4] flex items-center justify-center relative p-8">
-           {previewUrl ? (
-             <img src={previewUrl} alt="Document Preview" className="w-full h-full object-contain shadow-sm border border-slate-200" />
-           ) : (
-             <div className="w-full h-full bg-white shadow-sm border border-slate-200 flex flex-col p-8 opacity-90">
-               <div className="h-4 w-1/3 bg-slate-200 rounded mb-8"></div>
-               <div className="space-y-4">
-                 <div className="h-2 w-full bg-slate-100 rounded"></div>
-                 <div className="h-2 w-5/6 bg-slate-100 rounded"></div>
-                 <div className="h-2 w-4/6 bg-slate-100 rounded"></div>
-               </div>
-               <div className="mt-auto flex justify-end">
-                  <div className="w-16 h-16 border-2 border-medical-200 rounded-full flex items-center justify-center">
-                    <div className="text-xs text-medical-300 font-bold -rotate-45">STAMP</div>
-                  </div>
-               </div>
-             </div>
-           )}
+    return (
+      <div className="max-w-2xl mx-auto space-y-8 animate-in slide-in-from-right-8">
+        <div className="text-center">
+          <h2 className="text-3xl font-bold text-medical-950 mb-2">Document Preview</h2>
+          <p className="text-lg text-slate-600">Please confirm your document details.</p>
         </div>
-        <CardContent className="p-6 bg-white border-t border-slate-100 flex items-center justify-between">
-           <div>
-              <p className="text-sm font-semibold text-slate-400 uppercase">Identified As</p>
-              <div className="flex items-center gap-3 mt-1">
-                 <select 
-                   value={activeDoc?.type || 'Prescription'}
-                   onChange={(e) => setActiveDoc(prev => prev ? { ...prev, type: e.target.value } : { ...mockOcrResults[0], type: e.target.value, id: `doc-${Date.now()}` } as any)}
-                   className="text-xl font-bold text-medical-900 bg-transparent border-none focus:ring-0 p-0 cursor-pointer"
-                 >
-                   <option value="Prescription">Prescription</option>
-                   <option value="Lab Report">Lab Report</option>
-                   <option value="Discharge Summary">Discharge Summary</option>
-                   <option value="Investigation Report">Investigation Report</option>
-                   <option value="Other">Other</option>
-                 </select>
-                 <Badge variant="success" className="bg-success-100 text-success-700 border-none">Confidence: 96%</Badge>
-              </div>
-           </div>
-        </CardContent>
-      </Card>
 
-      <div className="grid grid-cols-2 gap-4">
-        <Button variant="outline" size="lg" className="py-8 text-xl" onClick={() => setCurrentStep('UPLOAD_MODE_SELECT')}>
-          Retake
-        </Button>
-        <Button size="lg" className="py-8 text-xl bg-medical-700 hover:bg-medical-800" onClick={processDocument}>
-          Process Document <ArrowRight className="w-6 h-6 ml-2" />
-        </Button>
+        {showPoorQualityWarning && isFromScanner && (
+           <Card className="border-warning-300 bg-warning-50 shadow-sm animate-in fade-in">
+              <CardContent className="p-6 flex items-start gap-4">
+                 <AlertTriangle className="w-8 h-8 text-warning-600 shrink-0" />
+                 <div>
+                    <h4 className="text-lg font-bold text-warning-800">Document may be difficult to read.</h4>
+                    <p className="text-warning-700 mb-3">Possible reasons: Image is blurry, document is tilted, or lighting is poor.</p>
+                    <Button variant="outline" className="border-warning-300 text-warning-700 hover:bg-warning-100" onClick={() => {setShowPoorQualityWarning(false); setCurrentStep('SCANNING');}}>
+                       Retake Document
+                    </Button>
+                 </div>
+              </CardContent>
+           </Card>
+        )}
+
+        {uploadError && !isFromScanner && (
+           <Card className="border-warning-300 bg-warning-50 shadow-sm animate-in fade-in">
+              <CardContent className="p-4 flex items-center gap-3">
+                 <AlertTriangle className="w-6 h-6 text-warning-600 shrink-0" />
+                 <p className="font-bold text-warning-800">{uploadError}</p>
+              </CardContent>
+           </Card>
+        )}
+
+        <Card className="border-slate-200 shadow-lg overflow-hidden relative">
+          {uploadSuccess && (
+            <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-20 flex flex-col items-center justify-center animate-in fade-in">
+              <div className="w-16 h-16 bg-success-100 rounded-full flex items-center justify-center mb-4">
+                 <CheckCircle2 className="w-10 h-10 text-success-600" />
+              </div>
+              <h3 className="text-2xl font-bold text-success-800">Document uploaded successfully</h3>
+            </div>
+          )}
+
+          <div className="bg-slate-100 aspect-[3/4] flex items-center justify-center relative p-8">
+             {previewUrl && !isPdf ? (
+               <img src={previewUrl} alt="Document Preview" className="w-full h-full object-contain shadow-sm border border-slate-200" />
+             ) : isPdf ? (
+               <div className="w-full h-full bg-white shadow-sm border border-slate-200 flex flex-col items-center justify-center p-8 opacity-90">
+                 <FileText className="w-24 h-24 text-red-500 mb-6" />
+                 <span className="text-2xl font-bold text-slate-700 break-all text-center">{selectedFile?.name}</span>
+                 <span className="text-lg text-slate-500 mt-2 font-semibold">PDF • {fileSizeStr}</span>
+               </div>
+             ) : (
+               <div className="w-full h-full bg-white shadow-sm border border-slate-200 flex flex-col p-8 opacity-90">
+                 <div className="h-4 w-1/3 bg-slate-200 rounded mb-8"></div>
+                 <div className="space-y-4">
+                   <div className="h-2 w-full bg-slate-100 rounded"></div>
+                   <div className="h-2 w-5/6 bg-slate-100 rounded"></div>
+                   <div className="h-2 w-4/6 bg-slate-100 rounded"></div>
+                 </div>
+               </div>
+             )}
+          </div>
+          <CardContent className="p-6 bg-white border-t border-slate-100 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
+             <div>
+                <p className="text-sm font-semibold text-slate-400 uppercase">Document Type</p>
+                <div className="flex items-center gap-3 mt-1">
+                   <select 
+                     value={activeDoc?.type || 'Other'}
+                     onChange={(e) => setActiveDoc(prev => prev ? { ...prev, type: e.target.value } : { ...mockOcrResults[0], type: e.target.value, id: `doc-${Date.now()}` } as any)}
+                     className="text-xl font-bold text-medical-900 bg-transparent border-none focus:ring-0 p-0 cursor-pointer"
+                     disabled={isUploading || uploadSuccess}
+                   >
+                     <option value="Prescription">Prescription</option>
+                     <option value="Lab Report">Lab Report</option>
+                     <option value="Discharge Summary">Discharge Summary</option>
+                     <option value="Investigation Report">Investigation Report</option>
+                     <option value="Other">Other</option>
+                   </select>
+                   {isFromScanner && <Badge variant="success" className="bg-success-100 text-success-700 border-none">Confidence: 96%</Badge>}
+                </div>
+             </div>
+             
+             {!isFromScanner && selectedFile && (
+                <div className="text-left md:text-right">
+                   <p className="text-sm font-semibold text-slate-400 uppercase">File Details</p>
+                   <p className="font-bold text-slate-700 truncate max-w-[200px]" title={selectedFile.name}>{selectedFile.name}</p>
+                   <p className="text-sm font-medium text-slate-500">{fileSizeStr}</p>
+                </div>
+             )}
+          </CardContent>
+        </Card>
+
+        <div className="grid grid-cols-2 gap-4">
+          <Button 
+             variant="outline" 
+             size="lg" 
+             className="py-8 text-xl" 
+             onClick={() => {
+                setSelectedFile(null);
+                setPreviewUrl(null);
+                setCurrentStep(isFromScanner ? 'SCANNING' : 'UPLOADING');
+             }}
+             disabled={isUploading || uploadSuccess}
+          >
+            {isFromScanner ? "Retake" : "Remove"}
+          </Button>
+          
+          {isFromScanner ? (
+            <Button size="lg" className="py-8 text-xl bg-medical-700 hover:bg-medical-800" onClick={processDocument}>
+              Process Document <ArrowRight className="w-6 h-6 ml-2" />
+            </Button>
+          ) : (
+            <Button 
+               size="lg" 
+               className="py-8 text-xl bg-medical-700 hover:bg-medical-800" 
+               onClick={executeDirectUpload}
+               disabled={isUploading || uploadSuccess}
+            >
+              {isUploading ? "Uploading..." : "Upload & Save"} {!isUploading && <UploadCloud className="w-6 h-6 ml-2" />}
+            </Button>
+          )}
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
 
   const renderProcessing = () => (
     <div className="max-w-lg mx-auto py-20 animate-in fade-in zoom-in-95 duration-500">
