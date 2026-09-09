@@ -17,6 +17,7 @@ export interface PatientCase {
   patientName: string; // denormalized for easy listing
   doctorId: string;
   doctorName: string;
+  doctorSpecialization: string;
   consultationType: "General" | "AYUSH";
   status: CaseStatus;
   submittedAt: string;

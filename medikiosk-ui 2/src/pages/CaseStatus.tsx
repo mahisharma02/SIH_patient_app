@@ -69,8 +69,9 @@ export function CaseStatus() {
                   <User className="w-5 h-5" />
                 </div>
                 <div>
-                  <p className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-1">Doctor</p>
+                  <p className="text-sm font-bold text-slate-400 uppercase tracking-wider mb-1">Assigned Doctor</p>
                   <p className="font-bold text-slate-900 text-lg">{activeCase.doctorName}</p>
+                  <p className="text-sm text-slate-500 font-medium mt-0.5">{activeCase.doctorSpecialization}</p>
                 </div>
               </div>
 

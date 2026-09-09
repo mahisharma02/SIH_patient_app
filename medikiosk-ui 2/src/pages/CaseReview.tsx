@@ -45,6 +45,7 @@ export function CaseReview() {
           patientName,
           state.selectedDoctorId,
           state.selectedDoctorName,
+          state.selectedDoctorSpecialization || "General Medicine",
           state.consultationType
         )
         navigate("/patient/status", { replace: true })

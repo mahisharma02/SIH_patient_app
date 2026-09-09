@@ -31,7 +31,22 @@ export function DoctorDashboard() {
 
   // Get the case from CaseContext
   const pCase = getPatientCase(patientId ?? "")
+  const currentDoctorId = user?.role === "DOCTOR" ? user.doctorId : ""
   
+  if (pCase && pCase.doctorId !== currentDoctorId) {
+    return (
+      <div className="flex flex-col items-center justify-center py-24 text-center space-y-6">
+        <div className="w-20 h-20 bg-red-50 rounded-full flex items-center justify-center">
+          <AlertTriangle className="w-10 h-10 text-red-500" />
+        </div>
+        <h2 className="text-3xl font-bold text-slate-700">Access Denied</h2>
+        <p className="text-slate-500">This patient's case is assigned to another doctor.</p>
+        <Button onClick={() => navigate("/doctor/patients")} className="bg-medical-700 hover:bg-medical-800">
+          <ArrowLeft className="w-5 h-5 mr-2" /> Back to Patient List
+        </Button>
+      </div>
+    )
+  }
   // Use persistent case status or fallback to session
   const verificationStatus = pCase?.status === "VERIFIED" || pCase?.status === "CONSULTATION_STARTED" || pCase?.status === "COMPLETED" 
     ? "VERIFIED" 

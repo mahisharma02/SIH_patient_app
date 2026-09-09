@@ -35,21 +35,27 @@ export function DoctorPatients() {
   const { getAssignedCases } = useCases()
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All")
-  const [viewMode, setViewMode] = useState<ViewMode>("assigned")
 
   // Get cases assigned to this doctor
   const doctor = user?.role === "DOCTOR" ? user : null
   const doctorId = doctor?.doctorId ?? ""
   const assignedCases = getAssignedCases(doctorId)
 
-  // Build patient list: for assigned view, use submitted cases + enrich with mock patient data
-  const assignedPatientIds = assignedCases.map(c => c.patientId)
-
-  // Merge: first show assigned patients, then all others
-  const allPatients = mockPatients
-  const assignedPatients = allPatients.filter(p => assignedPatientIds.includes(p.id))
-
-  const baseList = viewMode === "assigned" ? assignedPatients : allPatients
+  // Map assigned cases to robust patient records, creating fallbacks for newly registered patients not in mock list
+  const baseList = assignedCases.map(c => {
+    const mockP = mockPatients.find(p => p.id === c.patientId);
+    if (mockP) return mockP;
+    return {
+      id: c.patientId,
+      name: c.patientName,
+      age: 40,
+      gender: "Unknown",
+      bloodGroup: "-",
+      status: "Waiting",
+      completeness: 50,
+      redFlags: []
+    } as MockPatientRecord;
+  })
 
   const statusCounts = baseList.reduce<Record<string, number>>((acc, p) => {
     acc[p.status] = (acc[p.status] || 0) + 1
@@ -108,9 +114,9 @@ export function DoctorPatients() {
               </div>
             </div>
             <div className="text-right hidden md:block">
-              <p className="text-xs text-medical-300 font-semibold uppercase tracking-wider mb-1">Today's Queue</p>
+              <p className="text-xs text-medical-300 font-semibold uppercase tracking-wider mb-1">Assigned Cases</p>
               <p className="text-4xl font-extrabold">{assignedCases.length}</p>
-              <p className="text-xs text-medical-400 mt-1">cases assigned</p>
+              <p className="text-xs text-medical-400 mt-1">waiting for review</p>
             </div>
           </CardContent>
         </Card>
@@ -118,38 +124,13 @@ export function DoctorPatients() {
       {/* Page heading */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold text-slate-900">Patients</h1>
+          <h1 className="text-3xl font-bold text-slate-900">My Patients</h1>
           <p className="text-slate-500 mt-1">
-            {baseList.length} patients{viewMode === "assigned" ? " assigned to you" : " total"}
+            {baseList.length} patients assigned to you
             {priorityCount > 0 && <span className="ml-2 text-red-600 font-bold">· {priorityCount} priority</span>}
           </p>
         </div>
         <div className="flex items-center gap-3">
-          {/* View mode toggle */}
-          <div className="flex bg-slate-100 rounded-xl p-1">
-            <button
-              onClick={() => setViewMode("assigned")}
-              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-                viewMode === "assigned" ? "bg-white text-medical-700 shadow-sm" : "text-slate-500 hover:text-slate-700"
-              }`}
-            >
-              <Inbox className="w-4 h-4 inline mr-1.5" />
-              Assigned to Me
-              {assignedCases.length > 0 && (
-                <span className="ml-2 bg-medical-600 text-white text-xs font-bold px-1.5 py-0.5 rounded-full">
-                  {assignedCases.length}
-                </span>
-              )}
-            </button>
-            <button
-              onClick={() => setViewMode("all")}
-              className={`px-4 py-2 rounded-lg text-sm font-semibold transition-all ${
-                viewMode === "all" ? "bg-white text-medical-700 shadow-sm" : "text-slate-500 hover:text-slate-700"
-              }`}
-            >
-              All Patients
-            </button>
-          </div>
           <div className="flex items-center gap-2 text-sm font-medium text-slate-400 bg-white border border-slate-200 px-4 py-2 rounded-xl">
             {new Date().toLocaleDateString("en-GB", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}
           </div>
@@ -157,31 +138,7 @@ export function DoctorPatients() {
       </div>
 
       {/* Assigned cases callout */}
-      {viewMode === "assigned" && assignedCases.length > 0 && (
-        <div className="bg-medical-50 border border-medical-200 rounded-xl px-5 py-4 space-y-3">
-          <p className="text-sm font-bold text-medical-900 uppercase tracking-wider">Newly Assigned Cases</p>
-          <div className="space-y-2">
-            {assignedCases.map(c => (
-              <div key={c.id} className="flex items-center justify-between bg-white border border-medical-100 rounded-lg px-4 py-3">
-                <div>
-                  <p className="font-bold text-slate-900">{c.patientName}</p>
-                  <p className="text-xs text-slate-500">
-                    {c.consultationType} · {c.id} · 
-                    <span className={`ml-1 font-semibold ${c.status === "WAITING_FOR_DOCTOR" ? "text-amber-600" : "text-blue-600"}`}>
-                      {caseStatusLabel[c.status] || c.status}
-                    </span>
-                  </p>
-                </div>
-                <Button size="sm" className="bg-medical-700 hover:bg-medical-800" onClick={() => navigate(`/doctor/patient/${c.patientId}`)}>
-                  Open Case <ChevronRight className="w-4 h-4 ml-1" />
-                </Button>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {viewMode === "assigned" && assignedCases.length === 0 && (
+      {assignedCases.length === 0 && (
         <div className="bg-slate-50 border border-slate-200 rounded-xl px-8 py-10 text-center">
           <Inbox className="w-12 h-12 text-slate-300 mx-auto mb-4" />
           <p className="text-xl font-bold text-slate-700 mb-2">No cases assigned to you yet</p>

@@ -10,6 +10,7 @@ interface CaseContextType {
     patientName: string, 
     doctorId: string, 
     doctorName: string, 
+    doctorSpecialization: string,
     consultationType: "General" | "AYUSH"
   ) => void;
   getAssignedCases: (doctorId: string) => PatientCase[];
@@ -35,6 +36,7 @@ export function CaseProvider({ children }: { children: React.ReactNode }) {
     patientName: string, 
     doctorId: string, 
     doctorName: string, 
+    doctorSpecialization: string,
     consultationType: "General" | "AYUSH"
   ) => {
     setCases(prev => {
@@ -46,6 +48,7 @@ export function CaseProvider({ children }: { children: React.ReactNode }) {
         patientName,
         doctorId,
         doctorName,
+        doctorSpecialization,
         consultationType,
         status: "WAITING_FOR_DOCTOR",
         submittedAt: new Date().toISOString()

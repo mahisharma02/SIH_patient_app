@@ -43,6 +43,7 @@ export interface SessionState {
   // New unified flow state
   selectedDoctorId: string | null;
   selectedDoctorName: string | null;
+  selectedDoctorSpecialization: string | null;
   clinicalHistory: {
     chiefComplaint: string;
     hpi: string[];
@@ -74,7 +75,7 @@ interface SessionContextType {
   setPatient: (patient: Patient | null) => void;
   setConsent: (granted: boolean) => void;
   setConsultationType: (type: 'General' | 'AYUSH' | null) => void;
-  setSelectedDoctor: (doctorId: string | null, doctorName: string | null) => void;
+  setSelectedDoctor: (doctorId: string | null, doctorName: string | null, doctorSpecialization: string | null) => void;
   setClinicalHistory: (history: Partial<SessionState['clinicalHistory']>) => void;
   setAyushHistory: (history: SessionState['ayushHistory']) => void;
   addDocument: (doc: DocumentInfo) => void;
@@ -100,6 +101,7 @@ const defaultState: SessionState = {
   consultationType: null,
   selectedDoctorId: null,
   selectedDoctorName: null,
+  selectedDoctorSpecialization: null,
   clinicalHistory: {
     chiefComplaint: '',
     hpi: [],
@@ -143,7 +145,7 @@ export function SessionProvider({ children }: { children: React.ReactNode }) {
     consent: { granted, timestamp: granted ? new Date().toISOString() : null } 
   }));
   const setConsultationType = (type: 'General' | 'AYUSH' | null) => setState(s => ({ ...s, consultationType: type }));
-  const setSelectedDoctor = (doctorId: string | null, doctorName: string | null) => setState(s => ({ ...s, selectedDoctorId: doctorId, selectedDoctorName: doctorName }));
+  const setSelectedDoctor = (doctorId: string | null, doctorName: string | null, doctorSpecialization: string | null) => setState(s => ({ ...s, selectedDoctorId: doctorId, selectedDoctorName: doctorName, selectedDoctorSpecialization: doctorSpecialization }));
   
   const setClinicalHistory = (history: Partial<SessionState['clinicalHistory']>) => setState(s => ({
     ...s,

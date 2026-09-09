@@ -166,7 +166,7 @@ export function DoctorProfilePage() {
   }
 
   const handleConfirm = () => {
-    setSelectedDoctor(doctor.id, doctor.name)
+    setSelectedDoctor(doctor.id, doctor.name, doctor.specialisation)
     navigate("/patient/consent")
   }
 
