@@ -50,15 +50,35 @@ flowchart TD
 
 ## Frontend screenshots
 
-Actual screenshots captured from the existing application using its built-in demonstration workflow. The doctor selection view is cropped to omit the patient header; no patient records are included.
+Screenshots captured from the actual running MediKiosk frontend using the built-in demonstration workflow. Views are cropped where necessary to exclude patient-identifying information and medical records.
 
 ### Patient and doctor entry
 
 ![MediKiosk role selection](docs/screenshots/role-selection.jpg)
 
+### Patient dashboard
+
+![Patient home and pre-consultation entry](docs/screenshots/patient-dashboard.jpg)
+
+### Consultation type
+
+![General clinical and AYUSH consultation options](docs/screenshots/consultation-type.jpg)
+
 ### Doctor selection
 
-![Consultation doctor selection](docs/screenshots/doctor-selection.jpg)
+![Doctor selection and availability](docs/screenshots/doctor-selection.jpg)
+
+### Voice and text case-taking
+
+![Voice and text complaint input options](docs/screenshots/voice-case-taking.jpg)
+
+### Document intake
+
+![Medical document upload interface](docs/screenshots/document-intake.jpg)
+
+### Doctor workspace
+
+![Doctor workspace and case-status filters](docs/screenshots/doctor-workspace.jpg)
 
 ## Technology stack
 
