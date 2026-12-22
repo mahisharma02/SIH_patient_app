@@ -1,5 +1,4 @@
-import { useState, useRef } from "react"
-import Tesseract from "tesseract.js"
+import { useState, useRef, useEffect } from "react"
 import { 
   UploadCloud, FileText, CheckCircle2, Camera, AlertTriangle, 
   ArrowRight, Search, FileImage, X, Image as ImageIcon,
@@ -47,39 +46,39 @@ export function Documents() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [cameraError, setCameraError] = useState<string | null>(null);
 
-  // Camera effect
-  import('react').then(React => {
-    React.useEffect(() => {
-      if (currentStep === 'SCANNING') {
-        startCamera();
-      } else {
-        stopCamera();
-      }
-      return stopCamera;
-    }, [currentStep]);
-  });
-
-  const startCamera = async () => {
+  // Keep the camera stream scoped to the scanning step.
+  useEffect(() => {
+    if (currentStep !== 'SCANNING') return;
+    let cancelled = false;
+    let stream: MediaStream | undefined;
+    const video = videoRef.current;
     setCameraError(null);
-    try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
-      if (videoRef.current) {
-        videoRef.current.srcObject = stream;
-        videoRef.current.play();
-      }
-    } catch (err) {
-      console.error("Camera access error:", err);
-      setCameraError("Camera access is unavailable.");
-    }
-  };
 
-  const stopCamera = () => {
-    if (videoRef.current && videoRef.current.srcObject) {
-      const stream = videoRef.current.srcObject as MediaStream;
-      stream.getTracks().forEach(track => track.stop());
-      videoRef.current.srcObject = null;
-    }
-  };
+    const start = async () => {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: "environment" } });
+        if (cancelled || !video) {
+          stream.getTracks().forEach(track => track.stop());
+          return;
+        }
+        video.srcObject = stream;
+        await video.play();
+      } catch (err) {
+        stream?.getTracks().forEach(track => track.stop());
+        if (!cancelled) {
+          console.error("Camera access error:", err);
+          setCameraError("Camera access is unavailable.");
+        }
+      }
+    };
+    void start();
+
+    return () => {
+      cancelled = true;
+      stream?.getTracks().forEach(track => track.stop());
+      if (video) video.srcObject = null;
+    };
+  }, [currentStep]);
 
   const captureDocument = () => {
     if (cameraError) return;
@@ -803,3 +802,4 @@ export function Documents() {
     </div>
   )
 }
+

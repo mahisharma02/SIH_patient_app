@@ -48,6 +48,18 @@ flowchart TD
 - **AI:** Google Gemini SDK for adaptive follow-up questions; clinical summaries are assembled from the patient's complaint and recorded answers, not independently validated medical conclusions.
 - **Documents:** browser file/camera APIs for intake; the existing OCR screen simulates extraction from sample data. Tesseract.js is listed as a dependency but real OCR extraction is not active in the current document workflow.
 
+## Frontend screenshots
+
+Actual screenshots captured from the existing application using its built-in demonstration workflow. The doctor selection view is cropped to omit the patient header; no patient records are included.
+
+### Patient and doctor entry
+
+![MediKiosk role selection](docs/screenshots/role-selection.jpg)
+
+### Doctor selection
+
+![Consultation doctor selection](docs/screenshots/doctor-selection.jpg)
+
 ## Technology stack
 
 | Layer | Technologies |
@@ -75,6 +87,7 @@ src/
 supabase/
   schema.sql        Demonstration database schema and sample records
 public/             Static assets
+docs/screenshots/   Screenshots of the existing interface
 package.json        Scripts and dependencies
 ```
 

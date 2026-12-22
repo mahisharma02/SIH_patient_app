@@ -6,8 +6,9 @@ import { Card, CardContent } from "../components/ui/Card"
 import { Button } from "../components/ui/Button"
 import { useAuth } from "../context/AuthContext"
 import { useCases } from "../context/CaseContext"
+import { useSession } from "../context/SessionContext"
+import type { CaseStatus } from "../data/cases"
 
-type ViewMode = "assigned" | "all"
 type StatusFilter = "All" | "Waiting" | "In Review" | "Ready" | "Completed" | "Priority"
 
 const statusConfig: Record<
@@ -21,7 +22,8 @@ const statusConfig: Record<
   Priority:   { label: "Priority",   color: "text-red-700    bg-red-50    border-red-400",          icon: Siren },
 }
 
-const caseStatusLabel: Record<string, string> = {
+const caseStatusLabel: Record<CaseStatus, MockPatientRecord["status"]> = {
+  DRAFT: "Waiting",
   WAITING_FOR_DOCTOR: "Waiting",
   IN_REVIEW: "In Review",
   VERIFIED: "Ready",
@@ -33,6 +35,7 @@ export function DoctorPatients() {
   const navigate = useNavigate()
   const { user } = useAuth()
   const { getAssignedCases } = useCases()
+  const { state: session } = useSession()
   const [search, setSearch] = useState("")
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("All")
 
@@ -42,19 +45,28 @@ export function DoctorPatients() {
   const assignedCases = getAssignedCases(doctorId)
 
   // Map assigned cases to robust patient records, creating fallbacks for newly registered patients not in mock list
-  const baseList = assignedCases.map(c => {
-    const mockP = mockPatients.find(p => p.id === c.patientId);
-    if (mockP) return mockP;
+  const baseList: MockPatientRecord[] = assignedCases.map(c => {
+    const mockP = mockPatients.find(p => p.id === c.patientId)
+    const current = session.patient?.id === c.patientId ? session.patient : null
+    const mappedStatus = caseStatusLabel[c.status]
+    const status = mappedStatus === "Waiting" && (mockP?.status === "Priority" || current?.redFlags?.length)
+      ? "Priority" : mappedStatus
+    if (mockP) return { ...mockP, status }
     return {
       id: c.patientId,
       name: c.patientName,
-      age: 40,
-      gender: "Unknown",
+      age: current?.age ?? 0,
+      gender: current?.gender ?? "Unknown",
       bloodGroup: "-",
-      status: "Waiting",
-      completeness: 50,
-      redFlags: []
-    } as MockPatientRecord;
+      contact: "",
+      status,
+      chiefComplaint: current ? session.clinicalHistory.chiefComplaint : "",
+      pmh: current ? session.clinicalHistory.pmh : "",
+      medications: current ? session.clinicalHistory.medications : [],
+      allergies: current ? session.clinicalHistory.allergies : [],
+      completeness: current ? session.clinicalHistory.completeness : 0,
+      redFlags: current?.redFlags ?? []
+    }
   })
 
   const statusCounts = baseList.reduce<Record<string, number>>((acc, p) => {
@@ -245,7 +257,7 @@ export function DoctorPatients() {
                       <div className="flex items-center gap-3 text-sm text-slate-500 mt-0.5 flex-wrap">
                         <span className="font-mono font-semibold">{patient.id}</span>
                         <span>·</span>
-                        <span>{patient.age}y · {patient.gender}</span>
+                        <span>{patient.age > 0 ? `${patient.age}y` : "Age not recorded"} · {patient.gender}</span>
                         <span>·</span>
                         <span className={`font-medium ${
                           isPriority ? "text-red-700 font-bold" : "text-slate-700"
@@ -300,3 +312,4 @@ export function DoctorPatients() {
     </div>
   )
 }
+

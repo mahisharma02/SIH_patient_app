@@ -25,7 +25,7 @@ interface Question {
   options?: string[];
 }
 
-const defaultQuestion: Question = { id: 'q1', text: 'When did the pain start?', type: 'options', options: ['Today', 'Yesterday', '3 days ago', 'More than a week ago'] };
+const defaultQuestion: Question = { id: 'q1', text: 'When did your symptoms start?', type: 'options', options: ['Today', 'Yesterday', '3 days ago', 'More than a week ago'] };
 
 export function PreConsultation() {
   const { state, setClinicalHistory, t } = useSession();
@@ -53,7 +53,7 @@ export function PreConsultation() {
       speakText(currentQuestion.text);
     }
     return () => {
-      window.speechSynthesis.cancel();
+      window.speechSynthesis?.cancel();
     }
   }, [currentQuestion, currentStep, isAiLoading]);
 
@@ -250,16 +250,20 @@ export function PreConsultation() {
         {voiceState === 'TRANSCRIBED' && (
           <div className="w-full animate-in slide-in-from-bottom-4 duration-300">
             <p className="text-slate-500 font-semibold uppercase tracking-wider mb-3">You said:</p>
-            <div className="bg-slate-50 border border-slate-200 p-6 rounded-xl text-2xl font-medium text-slate-800 mb-8">
-              "{complaintText || "I have had abdominal pain for three days."}"
-            </div>
+            <textarea
+              aria-label="Your complaint"
+              value={complaintText}
+              onChange={event => setComplaintText(event.target.value)}
+              placeholder="Describe your main complaint"
+              className="w-full min-h-32 bg-slate-50 border border-slate-200 p-6 rounded-xl text-2xl font-medium text-slate-800 mb-8"
+            />
             
             <div className="grid grid-cols-2 gap-4">
               <Button variant="outline" size="lg" className="py-8 text-xl" onClick={() => setVoiceState('IDLE')}>
                 Edit
               </Button>
-              <Button size="lg" className="py-8 text-xl bg-medical-700 hover:bg-medical-800" onClick={() => {
-                setClinicalHistory({ chiefComplaint: complaintText });
+              <Button size="lg" className="py-8 text-xl bg-medical-700 hover:bg-medical-800" disabled={!complaintText.trim()} onClick={() => {
+                setClinicalHistory({ chiefComplaint: complaintText.trim() });
                 setCurrentStep('AI_UNDERSTANDING');
               }}>
                 Correct <Check className="w-6 h-6 ml-2" />
@@ -302,12 +306,12 @@ export function PreConsultation() {
             <CardContent className="p-8 space-y-6">
               <div>
                 <p className="text-sm font-semibold text-slate-500 uppercase">Current complaint</p>
-                <p className="text-2xl font-medium text-slate-900">Abdominal pain</p>
+                <p className="text-2xl font-medium text-slate-900">{complaintText.trim()}</p>
               </div>
               <div className="h-px bg-slate-100 w-full"></div>
               <div>
                 <p className="text-sm font-semibold text-slate-500 uppercase">Duration</p>
-                <p className="text-2xl font-medium text-slate-900">3 days</p>
+                <p className="text-2xl font-medium text-slate-900">To be confirmed in the next questions</p>
               </div>
             </CardContent>
           </Card>
@@ -537,3 +541,4 @@ export function PreConsultation() {
     </div>
   )
 }
+
